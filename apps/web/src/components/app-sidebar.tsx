@@ -28,6 +28,7 @@ import {
   LightbulbIcon,
   LogOutIcon,
   SettingsIcon,
+  ShieldBanIcon,
   SquareKanbanIcon,
   TargetIcon,
   TimerIcon,
@@ -43,7 +44,15 @@ import { unwrap } from "~/lib/auth-errors"
 type NavItem = {
   title: string
   to:
-    "/" | "/finances" | "/net-worth" | "/projects" | "/board" | "/settings" | "/pomodoro" | "/ideas"
+    | "/"
+    | "/finances"
+    | "/net-worth"
+    | "/projects"
+    | "/board"
+    | "/settings"
+    | "/pomodoro"
+    | "/ideas"
+    | "/blocker"
   icon: LucideIcon
 }
 
@@ -54,6 +63,7 @@ const nav: NavItem[] = [
   { title: "Projects", to: "/projects", icon: TargetIcon },
   { title: "Board", to: "/board", icon: SquareKanbanIcon },
   { title: "Pomodoro", to: "/pomodoro", icon: TimerIcon },
+  { title: "Site blocker", to: "/blocker", icon: ShieldBanIcon },
   { title: "Finances", to: "/finances", icon: WalletIcon },
   { title: "Net worth", to: "/net-worth", icon: LandmarkIcon },
 ]
