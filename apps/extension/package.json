@@ -7,7 +7,8 @@
     "dev": "vite build --watch",
     "build": "vite build",
     "lint": "eslint .",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test:e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "@cockpit/ui": "workspace:*",
@@ -26,6 +27,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "^6.1.1",
     "eslint": "catalog:",
+    "playwright": "1.65.0",
     "tailwindcss": "^4.3.3",
     "typescript": "catalog:",
     "vite": "^8.3.2"
