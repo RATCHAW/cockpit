@@ -1,5 +1,6 @@
 import type { Seeder } from "../types"
 import { accountsSeeder } from "./accounts"
+import { blockerSeeder } from "./blocker"
 import { categoriesSeeder } from "./categories"
 import { financesSeeder } from "./finances"
 import { ideasSeeder } from "./ideas"
@@ -37,4 +38,5 @@ export const seeders: Seeder[] = [
   projectsSeeder,
   pomodoroSeeder,
   ideasSeeder,
+  blockerSeeder,
 ]
