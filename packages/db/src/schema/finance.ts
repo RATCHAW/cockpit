@@ -117,6 +117,34 @@ export const transaction = pgTable(
 )
 
 /**
+ * A one-off expense or income you expect but haven't paid or received yet: a trip next month, a
+ * house repair, last month's overspend taken out of this one. Expected expenses are held back
+ * from what's free to spend, whatever their date, until you book or drop them. Booking one turns
+ * it into a `transaction` and deletes the plan.
+ */
+export const plannedTransaction = pgTable(
+  "planned_transaction",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: transactionKind().notNull(),
+    /** Always positive; `kind` carries the sign. An estimate until it's booked. */
+    amount: numeric({ precision: 19, scale: 4, mode: "number" }).notNull(),
+    currency: text().notNull(),
+    description: text().notNull(),
+    category: text().notNull(),
+    /** Account it's expected to come out of or go into. */
+    accountId: uuid().references(() => financeAccount.id, { onDelete: "set null" }),
+    /** When you expect it. Past dates stay held back until the plan is booked or dropped. */
+    date: date({ mode: "string" }).notNull(),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId, t.date)],
+)
+
+/**
  * Transactions and schedules store the name itself, not a reference: renaming a category rewrites
  * them, removing one leaves them as they are.
  */

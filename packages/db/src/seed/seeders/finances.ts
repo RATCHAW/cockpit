@@ -1,7 +1,13 @@
 import { and, eq, sql } from "drizzle-orm"
 import { seed } from "drizzle-seed"
 
-import { financeAccount, recurringTransaction, transaction, userSettings } from "../../schema"
+import {
+  financeAccount,
+  plannedTransaction,
+  recurringTransaction,
+  transaction,
+  userSettings,
+} from "../../schema"
 import type { Seeder } from "../types"
 
 const iso = (date: Date) => date.toISOString().slice(0, 10)
@@ -231,6 +237,59 @@ export const financesSeeder: Seeder = {
       },
     ])
 
-    console.log("    8 schedules, ~265 transactions")
+    await db.insert(plannedTransaction).values([
+      {
+        userId: admin.id,
+        kind: "expense",
+        amount: 1800,
+        currency: "MAD",
+        description: "Car service",
+        accountId: bank,
+        category: "Transport",
+        date: monthsAgo(0, 28),
+      },
+      {
+        userId: admin.id,
+        kind: "expense",
+        amount: 900,
+        currency: "EUR",
+        description: "Trip to Istanbul",
+        accountId: bank,
+        category: "Travel",
+        date: monthsAgo(-1, 12),
+      },
+      {
+        userId: admin.id,
+        kind: "expense",
+        amount: 4500,
+        currency: "MAD",
+        description: "Fix the bathroom leak",
+        accountId: null,
+        category: "Housing",
+        date: monthsAgo(-2, 1),
+      },
+      {
+        userId: admin.id,
+        kind: "expense",
+        amount: 1200,
+        currency: "MAD",
+        description: "Last month's overspend",
+        accountId: bank,
+        category: "Other",
+        date: monthsAgo(-1, 1),
+      },
+      {
+        userId: admin.id,
+        kind: "income",
+        amount: 600,
+        currency: "USD",
+        description: "Freelance invoice",
+        accountId: wallet,
+        category: "Freelance",
+        date: monthsAgo(-1, 20),
+      },
+    ])
+
+    console.log("    8 schedules, ~265 transactions, 5 plans")
   },
 }

@@ -7,8 +7,7 @@ import {
   addDays,
   addMonths,
   monthOf,
-  occurrence,
-  occurrenceIndexFrom,
+  occurrencesBetween,
   perMonth,
   today,
   type IsoDate,
@@ -38,6 +37,7 @@ import {
 } from "../lib/openapi"
 import { Db, ExchangeRates, runtime } from "../lib/services"
 import { SAFETY_NET_MONTHS, type Asset } from "../shared/finance"
+import { convertedPlans } from "./planned"
 
 /** How far ahead scheduled bills and income count towards what's free to spend. */
 const OUTLOOK_DAYS = 30
@@ -127,7 +127,9 @@ const NetWorthSchema = z
       days: z.number().int(),
       bills: z.number(),
       income: z.number(),
-      /** Spendable money left once the scheduled bills are paid. */
+      /** Planned one-off expenses and income, whatever their date. */
+      planned: z.object({ expense: z.number(), income: z.number() }),
+      /** Spendable money left once the scheduled bills and planned expenses are paid. */
       freeToSpend: z.number(),
       /** Average monthly spending, or null with nothing to go on yet. */
       monthlySpend: z.number().nullable(),
@@ -449,14 +451,7 @@ const scheduledOutlook = (userId: string, currency: string) =>
       if (!rule.nextDate) continue
       const value = convert(rule.amount, rule.currency, currency, rates)
       if (rule.kind === "expense") monthlyBills += value * perMonth(rule)
-      let k = occurrenceIndexFrom(rule, rule.nextDate)
-      for (
-        let date = occurrence(rule, k);
-        date <= horizon && (!rule.endDate || date <= rule.endDate);
-        date = occurrence(rule, ++k)
-      ) {
-        upcoming[rule.kind] += value
-      }
+      upcoming[rule.kind] += value * occurrencesBetween(rule, rule.nextDate, horizon).length
     }
     return { ...upcoming, monthlyBills }
   })
@@ -517,7 +512,7 @@ const netWorthRoute = createRoute({
   summary: "Net worth and what you can do with it",
   description:
     "Net worth over time, plus an outlook: what's free to spend after the next month's " +
-    "scheduled bills, how many months your money would last, and how it compares to a " +
+    "scheduled bills and every planned expense, how many months your money would last, and how it compares to a " +
     `${SAFETY_NET_MONTHS}-month safety net.`,
   middleware: [requireAuth] as const,
   request: { query: DisplayCurrencyQuery },
@@ -646,12 +641,13 @@ export const accountRoutes = createRouter()
       // Bills that came due are booked first, so they don't count as both spent and upcoming.
       yield* bookDueOccurrences(user.id)
       const currency = yield* resolveDisplayCurrency(user.id, requested)
-      const [accounts, history, scheduled, spent] = yield* Effect.all(
+      const [accounts, history, scheduled, spent, plans] = yield* Effect.all(
         [
           convertedAccounts(user.id, currency),
           netWorthHistory(user.id, currency),
           scheduledOutlook(user.id, currency),
           averageMonthlySpend(user.id, currency),
+          convertedPlans(user.id, currency),
         ],
         { concurrency: "unbounded" },
       )
@@ -668,7 +664,8 @@ export const accountRoutes = createRouter()
           days: OUTLOOK_DAYS,
           bills: round(scheduled.expense),
           income: round(scheduled.income),
-          freeToSpend: round(totals.spendable - scheduled.expense),
+          planned: plans.totals,
+          freeToSpend: round(totals.spendable - scheduled.expense - plans.totals.expense),
           monthlySpend: monthlySpend === null ? null : round(monthlySpend),
           monthlySpendBasis:
             spent !== null ? "history" : monthlySpend !== null ? "schedules" : null,

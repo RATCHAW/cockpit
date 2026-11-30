@@ -46,14 +46,39 @@ export function MonthMoney({
           <Skeleton className="h-10 w-48 bg-canvas-soft/10" />
           <Skeleton className="h-5 w-64 bg-canvas-soft/10" />
         </div>
-      ) : summary.totals.count === 0 ? (
-        <p className="text-body-sm text-canvas-soft/70">
-          No transactions yet this month. Scheduled ones book themselves when they come due.
-        </p>
       ) : (
-        <MonthFigures summary={summary} />
+        <>
+          {summary.totals.count === 0 ? (
+            <p className="text-body-sm text-canvas-soft/70">
+              No transactions yet this month. Scheduled ones book themselves when they come due.
+            </p>
+          ) : (
+            <MonthFigures summary={summary} />
+          )}
+          <StillExpected summary={summary} />
+        </>
       )}
     </section>
+  )
+}
+
+/** Plans and bills that haven't happened yet this month, so "spent" isn't the whole story. */
+function StillExpected({ summary }: { summary: Summary }) {
+  const { expected, currency } = summary
+  if (expected.items.length === 0) return null
+  const parts = [
+    expected.expense > 0 ? `${formatMoney(expected.expense, currency)} going out` : null,
+    expected.income > 0 ? `${formatMoney(expected.income, currency)} coming in` : null,
+  ].filter(Boolean)
+  return (
+    <p className="-mt-2 rounded-lg bg-canvas-soft/10 px-3 py-2 text-body-sm text-canvas-soft/80">
+      Still expected by {formatDate(expected.until, { month: "short", day: "numeric" })}:{" "}
+      <span className="font-semibold text-canvas-soft tabular-nums">{parts.join(", ")}</span>
+      {expected.items.length <= 2
+        ? ` (${expected.items.map((e) => e.description).join(", ")})`
+        : null}
+      .
+    </p>
   )
 }
 

@@ -3,24 +3,44 @@ import { Skeleton } from "@cockpit/ui/components/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@cockpit/ui/components/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@cockpit/ui/components/tooltip"
 import { cn } from "@cockpit/ui/lib/utils"
-import { ArrowDownLeftIcon, ArrowUpRightIcon, RepeatIcon, XIcon } from "lucide-react"
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  CalendarClockIcon,
+  RepeatIcon,
+  XIcon,
+} from "lucide-react"
 import { useMemo, useState } from "react"
 
-import { formatDay, formatMoney, type Account, type Summary, type Transaction } from "~/lib/finance"
+import {
+  formatDate,
+  formatDay,
+  formatMoney,
+  isoDate,
+  type Account,
+  type Expected,
+  type ExpectedItem,
+  type Summary,
+  type Transaction,
+} from "~/lib/finance"
 
 const PAGE = 30
 type Filter = "all" | Transaction["kind"]
 
 export function TransactionList({
   items,
+  expected,
   accounts,
   currency,
   focus,
   stale = false,
   onSelect,
+  onSelectExpected,
   onAdd,
 }: {
   items: Transaction[] | undefined
+  /** Plans and scheduled bills still to come in the period, shown above what already happened. */
+  expected: Expected | undefined
   accounts: Account[] | undefined
   currency: string
   /** Set when the list is narrowed to one bar of the cash flow chart. */
@@ -28,6 +48,7 @@ export function TransactionList({
   /** The items are from the previous selection while the new ones load. */
   stale?: boolean
   onSelect: (transaction: Transaction) => void
+  onSelectExpected: (item: ExpectedItem) => void
   onAdd: () => void
 }) {
   const [filter, setFilter] = useState<Filter>("all")
@@ -38,6 +59,7 @@ export function TransactionList({
     [items, filter],
   )
   const days = useMemo(() => groupByDay(filtered.slice(0, limit)), [filtered, limit])
+  const upcoming = (expected?.items ?? []).filter((e) => filter === "all" || e.kind === filter)
   const accountNames = useMemo(
     () => new Map((accounts ?? []).map((a) => [a.id, a.name])),
     [accounts],
@@ -103,6 +125,29 @@ export function TransactionList({
             </dd>
           </div>
         </dl>
+      ) : null}
+
+      {items && upcoming.length > 0 ? (
+        <div
+          className={cn(
+            "grid gap-1 transition-opacity duration-200 ease-out",
+            stale && "opacity-60",
+          )}
+        >
+          <h3 className="flex items-baseline justify-between gap-3 text-caption font-semibold tracking-wide text-mute uppercase">
+            Expected
+            <span className="tracking-normal normal-case">
+              by {formatDate(expected!.until, { month: "short", day: "numeric" })}, not counted yet
+            </span>
+          </h3>
+          <ul className="-mx-3 grid">
+            {upcoming.map((e) => (
+              <li key={`${e.source}-${e.id}-${e.date}`}>
+                <ExpectedRow item={e} currency={currency} onSelect={onSelectExpected} />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {!items ? (
@@ -218,6 +263,54 @@ function TransactionRow({
             {formatMoney(t.amount, t.currency)}
           </span>
         ) : null}
+      </span>
+    </button>
+  )
+}
+
+function ExpectedRow({
+  item,
+  currency,
+  onSelect,
+}: {
+  item: ExpectedItem
+  currency: string
+  onSelect: (item: ExpectedItem) => void
+}) {
+  const income = item.kind === "income"
+  const pastDue = item.date < isoDate(new Date())
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(item)}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-canvas-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <span
+        className="grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-mute text-body"
+        aria-hidden
+      >
+        {item.source === "plan" ? (
+          <CalendarClockIcon className="size-4" />
+        ) : (
+          <RepeatIcon className="size-4" />
+        )}
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-body-md font-semibold">{item.description}</span>
+        <span className={cn("truncate text-body-sm", pastDue ? "text-warning-deep" : "text-body")}>
+          {item.source === "plan" ? "Planned" : "Scheduled"}
+          {" · "}
+          {pastDue ? "past due, " : null}
+          {formatDate(item.date, { month: "short", day: "numeric" })}
+        </span>
+      </span>
+      <span
+        className={cn(
+          "shrink-0 text-body-md font-semibold text-body tabular-nums",
+          income && "text-positive-deep",
+        )}
+      >
+        {formatMoney(income ? item.converted : -item.converted, currency, { sign: true })}
       </span>
     </button>
   )

@@ -1,14 +1,23 @@
 import { schema } from "@cockpit/db"
 import { createRoute, z } from "@hono/zod-openapi"
-import { and, eq, gte, lte, min } from "drizzle-orm"
+import { and, eq, gte, isNotNull, lte, min } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { addDays, addMonths, daysBetween, monthOf, today } from "../lib/dates"
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  endOfMonth,
+  monthOf,
+  occurrencesBetween,
+  today,
+} from "../lib/dates"
 import {
   bookDueOccurrences,
   convert,
   CurrencySchema,
   DisplayCurrencyQuery,
+  KindSchema,
   RATES_UNAVAILABLE,
   ratesUnavailable,
   resolveDisplayCurrency,
@@ -36,6 +45,29 @@ const SummarySchema = z
     series: z.array(TotalsSchema.extend({ period: z.string().openapi({ example: "2026-09" }) })),
     /** Spending per category, largest first. */
     categories: z.array(z.object({ category: z.string(), amount: z.number() })),
+    /**
+     * Money that hasn't moved yet but is expected by `until`, the end of the month `to` falls
+     * in: plans dated in the period (including past-due ones) and scheduled occurrences still
+     * to come. Converted at today's rate. Not part of `totals`.
+     */
+    expected: z.object({
+      until: IsoDateSchema,
+      income: z.number(),
+      expense: z.number(),
+      /** Soonest first. */
+      items: z.array(
+        z.object({
+          source: z.enum(["plan", "schedule"]),
+          /** The plan's or the schedule's id. */
+          id: z.uuid(),
+          kind: KindSchema,
+          description: z.string(),
+          category: z.string(),
+          date: IsoDateSchema,
+          converted: z.number(),
+        }),
+      ),
+    }),
   })
   .openapi("FinanceSummary")
 
@@ -55,7 +87,8 @@ const summaryRoute = createRoute({
   description:
     "Totals, a per-day or per-month series and a category breakdown, all converted to the " +
     "display currency at each transaction's own exchange rate. Omit `from` to start at your " +
-    "first transaction; `to` defaults to today.",
+    "first transaction; `to` defaults to today. `expected` lists plans and scheduled " +
+    "occurrences still to come by the end of the month `to` falls in.",
   middleware: [requireAuth] as const,
   request: {
     query: DisplayCurrencyQuery.extend({
@@ -139,7 +172,41 @@ export const financeRoutes = createRouter()
           .from(schema.transaction)
           .where(and(owner, gte(schema.transaction.date, from), lte(schema.transaction.date, to))),
       )
-      const rates = yield* ExchangeRates.use((fx) => fx.forDates(rows.map((row) => row.date)))
+      const until = endOfMonth(to)
+      const [plans, schedules] = yield* Effect.all(
+        [
+          db.query((db) =>
+            db
+              .select()
+              .from(schema.plannedTransaction)
+              .where(
+                and(
+                  eq(schema.plannedTransaction.userId, user.id),
+                  gte(schema.plannedTransaction.date, from),
+                  lte(schema.plannedTransaction.date, until),
+                ),
+              ),
+          ),
+          db.query((db) =>
+            db
+              .select()
+              .from(schema.recurringTransaction)
+              .where(
+                and(
+                  eq(schema.recurringTransaction.userId, user.id),
+                  eq(schema.recurringTransaction.active, true),
+                  isNotNull(schema.recurringTransaction.nextDate),
+                  lte(schema.recurringTransaction.nextDate, until),
+                ),
+              ),
+          ),
+        ],
+        { concurrency: "unbounded" },
+      )
+      const now = today()
+      const rates = yield* ExchangeRates.use((fx) =>
+        fx.forDates([now, ...rows.map((row) => row.date)]),
+      )
 
       const granularity = daysBetween(from, to) < DAILY_MAX_DAYS ? "day" : "month"
       const series = new Map(
@@ -156,6 +223,34 @@ export const financeRoutes = createRouter()
           categories.set(row.category, (categories.get(row.category) ?? 0) + value)
         }
       }
+
+      const toDisplay = (amount: number, code: string) =>
+        convert(amount, code, currency, rates.get(now)!)
+      const expectedItems = [
+        ...plans.map((plan) => ({
+          source: "plan" as const,
+          id: plan.id,
+          kind: plan.kind,
+          description: plan.description,
+          category: plan.category,
+          date: plan.date,
+          converted: toDisplay(plan.amount, plan.currency),
+        })),
+        ...schedules.flatMap((rule) => {
+          const start = rule.nextDate! > from ? rule.nextDate! : from
+          return occurrencesBetween(rule, start, until).map((date) => ({
+            source: "schedule" as const,
+            id: rule.id,
+            kind: rule.kind,
+            description: rule.description,
+            category: rule.category,
+            date,
+            converted: toDisplay(rule.amount, rule.currency),
+          }))
+        }),
+      ].sort((a, b) => a.date.localeCompare(b.date))
+      const expected = { income: 0, expense: 0 }
+      for (const item of expectedItems) expected[item.kind] += item.converted
 
       return {
         currency,
@@ -177,6 +272,12 @@ export const financeRoutes = createRouter()
         categories: [...categories]
           .map(([category, amount]) => ({ category, amount: round(amount) }))
           .sort((a, b) => b.amount - a.amount),
+        expected: {
+          until,
+          income: round(expected.income),
+          expense: round(expected.expense),
+          items: expectedItems.map((item) => ({ ...item, converted: round(item.converted) })),
+        },
       } as const
     })
 

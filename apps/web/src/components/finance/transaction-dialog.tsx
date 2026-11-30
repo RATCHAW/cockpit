@@ -29,9 +29,11 @@ import {
   isoDate,
   parseAmount,
   REPEATS,
+  startOfNextMonth,
   TRANSACTION_KINDS,
   type Account,
   type Currency,
+  type Plan,
   type Repeat,
   type Schedule,
   type Transaction,
@@ -42,6 +44,13 @@ export type TransactionDialogState =
   | { mode: "create"; repeat?: Repeat }
   | { mode: "edit"; transaction: Transaction }
   | { mode: "schedule"; schedule: Schedule }
+  | { mode: "plan" }
+  | { mode: "edit-plan"; plan: Plan }
+  /** It happened: log the plan as a transaction, with what it actually cost. */
+  | { mode: "book"; plan: Plan }
+
+const isPlanning = (state: TransactionDialogState) =>
+  state.mode === "plan" || state.mode === "edit-plan"
 
 const baseSchema = z
   .object({
@@ -91,9 +100,10 @@ function initialValues(
   const blank = { repeat: "none" as Repeat, endDate: "" }
   switch (state.mode) {
     case "create":
+    case "plan":
       return {
         ...blank,
-        repeat: state.repeat ?? "none",
+        repeat: state.mode === "create" ? (state.repeat ?? "none") : "none",
         kind: "expense",
         amount: "",
         currency:
@@ -103,7 +113,7 @@ function initialValues(
         accountId: defaultAccount?.id ?? "",
         description: "",
         category: "",
-        date: isoDate(new Date()),
+        date: state.mode === "plan" ? startOfNextMonth() : isoDate(new Date()),
       }
     case "edit": {
       const t = state.transaction
@@ -117,10 +127,14 @@ function initialValues(
         )?.[0] as Repeat | undefined) ?? "monthly"
       return { ...pick(s), date: s.startDate, repeat, endDate: s.endDate ?? "" }
     }
+    case "edit-plan":
+      return { ...blank, ...pick(state.plan), date: state.plan.date }
+    case "book":
+      return { ...blank, ...pick(state.plan), date: isoDate(new Date()) }
   }
 }
 
-function pick(t: Transaction | Schedule) {
+function pick(t: Transaction | Schedule | Plan) {
   return {
     kind: t.kind,
     amount: String(t.amount),
@@ -141,7 +155,27 @@ const titles = {
     title: "Edit schedule",
     description: "Changes apply to upcoming occurrences. Ones already booked stay as they are.",
   },
+  plan: {
+    title: "Plan ahead",
+    description:
+      "A trip, a repair, last month's overspend. Planned expenses are held back from what's free " +
+      "to spend until you book or drop them.",
+  },
+  "edit-plan": { title: "Edit plan", description: undefined },
+  book: {
+    title: "Book it",
+    description: "Log what it actually came to. The plan goes away and its money is released.",
+  },
 } satisfies Record<TransactionDialogState["mode"], { title: string; description?: string }>
+
+const submitLabels = {
+  create: "Add",
+  edit: "Save changes",
+  schedule: "Save changes",
+  plan: "Add plan",
+  "edit-plan": "Save changes",
+  book: "Book it",
+} satisfies Record<TransactionDialogState["mode"], string>
 
 export function TransactionDialog({
   state,
@@ -212,6 +246,29 @@ function TransactionForm({
         accountId: values.accountId || null,
       }
       const endDate = values.endDate || null
+      if (state.mode === "plan") {
+        await parseResponse(api.finance.planned.$post({ json: { ...fields, date: values.date } }))
+        return fields.kind === "income" ? "Income planned" : "Planned, and held back from spending"
+      }
+      if (state.mode === "edit-plan") {
+        await parseResponse(
+          api.finance.planned[":id"].$patch({
+            param: { id: state.plan.id },
+            json: { ...fields, date: values.date },
+          }),
+        )
+        return "Plan updated"
+      }
+      if (state.mode === "book") {
+        const { kind, ...booked } = fields
+        await parseResponse(
+          api.finance.planned[":id"].book.$post({
+            param: { id: state.plan.id },
+            json: { ...booked, date: values.date },
+          }),
+        )
+        return kind === "income" ? "Income booked" : "Expense booked"
+      }
       if (state.mode === "edit") {
         const id = state.transaction.id
         await parseResponse(
@@ -292,13 +349,15 @@ function TransactionForm({
   const form = useAppForm({
     defaultValues: initialValues(state, defaultCurrency, defaultAccount),
     validationLogic: revalidateLogic(),
-    validators: { onDynamic: formSchema(accounts.length > 0) },
+    // A plan can leave the account open until it's booked.
+    validators: { onDynamic: formSchema(accounts.length > 0 && !isPlanning(state)) },
     onSubmit: async ({ value }) => {
       await save.mutateAsync(value).catch(() => {})
     },
   })
 
   const isSchedule = state.mode === "schedule"
+  const canRepeat = state.mode === "create" || isSchedule
 
   return (
     <form
@@ -330,8 +389,12 @@ function TransactionForm({
             onValueChange={(v) => field.handleChange(v as TransactionKind)}
           >
             <TabsList className="w-full" aria-label="Type">
-              <TabsTrigger value="expense">Expense</TabsTrigger>
-              <TabsTrigger value="income">Income</TabsTrigger>
+              <TabsTrigger value="expense" disabled={state.mode === "book"}>
+                Expense
+              </TabsTrigger>
+              <TabsTrigger value="income" disabled={state.mode === "book"}>
+                Income
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         )}
@@ -346,7 +409,7 @@ function TransactionForm({
               autoComplete="off"
               placeholder="0.00"
               className="tabular-nums"
-              autoFocus={state.mode === "create"}
+              autoFocus={state.mode === "create" || state.mode === "plan"}
             />
           )}
         </form.AppField>
@@ -375,7 +438,7 @@ function TransactionForm({
               {(field) => (
                 <field.SelectField
                   label={kind === "income" ? "Paid into" : "Paid from"}
-                  placeholder="Pick an account"
+                  placeholder={isPlanning(state) ? "Decide later" : "Pick an account"}
                   options={accountOptions}
                 />
               )}
@@ -389,7 +452,11 @@ function TransactionForm({
           <field.TextField
             label="Description"
             autoComplete="off"
-            placeholder="e.g. Netflix, groceries, salary"
+            placeholder={
+              isPlanning(state)
+                ? "e.g. Trip to Lisbon, roof repair, October overspend"
+                : "e.g. Netflix, groceries, salary"
+            }
           />
         )}
       </form.AppField>
@@ -415,13 +482,13 @@ function TransactionForm({
         <form.AppField name="date">
           {(field) => (
             <field.TextField
-              label={isSchedule ? "Started" : "Date"}
+              label={isSchedule ? "Started" : isPlanning(state) ? "Expected on" : "Date"}
               type="date"
               disabled={isSchedule}
             />
           )}
         </form.AppField>
-        {state.mode !== "edit" ? (
+        {canRepeat ? (
           <form.AppField name="repeat">
             {(field) => (
               <field.SelectField label="Repeat" options={repeatOptions} disabled={isSchedule} />
@@ -435,7 +502,11 @@ function TransactionForm({
       >
         {([accountId, date, repeat]) => {
           const account = accounts.find((a) => a.id === accountId)
-          return account && repeat === "none" && date && date < account.updatedOn ? (
+          return account &&
+            !isPlanning(state) &&
+            repeat === "none" &&
+            date &&
+            date < account.updatedOn ? (
             <p className="text-body-sm text-mute">
               The {account.name} balance you recorded on{" "}
               {formatDate(account.updatedOn, { month: "short", day: "numeric" })} already includes
@@ -478,7 +549,7 @@ function TransactionForm({
         )}
         <form.AppForm>
           <form.SubmitButton pendingLabel="Saving…" pending={save.isPending} className="sm:w-auto">
-            {state.mode === "create" ? "Add" : "Save changes"}
+            {submitLabels[state.mode]}
           </form.SubmitButton>
         </form.AppForm>
       </DialogFooter>

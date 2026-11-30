@@ -2,7 +2,7 @@ import { Skeleton } from "@cockpit/ui/components/skeleton"
 import { cn } from "@cockpit/ui/lib/utils"
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "lucide-react"
 
-import { formatMoney, type Summary } from "~/lib/finance"
+import { formatDate, formatMoney, type Summary } from "~/lib/finance"
 
 export function SummaryTiles({ summary }: { summary: Summary | undefined }) {
   if (!summary) {
@@ -15,8 +15,15 @@ export function SummaryTiles({ summary }: { summary: Summary | undefined }) {
     )
   }
 
-  const { totals, currency } = summary
+  const { totals, currency, expected } = summary
   const savingsRate = totals.income > 0 ? Math.round((totals.net / totals.income) * 100) : null
+  const by = formatDate(expected.until, { month: "short", day: "numeric" })
+  const stillExpected = (amount: number) =>
+    amount > 0 ? (
+      <span className="font-semibold text-ink">
+        +{formatMoney(amount, currency)} expected by {by}
+      </span>
+    ) : undefined
 
   return (
     <div className="grid gap-4 sm:grid-cols-3">
@@ -24,12 +31,16 @@ export function SummaryTiles({ summary }: { summary: Summary | undefined }) {
         label="Income"
         icon={<ArrowDownLeftIcon className="size-4 text-positive-deep" aria-hidden />}
         value={formatMoney(totals.income, currency)}
+        caption={stillExpected(expected.income)}
       />
       <Tile
         label="Spending"
         icon={<ArrowUpRightIcon className="size-4 text-negative-deep" aria-hidden />}
         value={formatMoney(totals.expense, currency)}
-        caption={`${totals.count} transaction${totals.count === 1 ? "" : "s"}`}
+        caption={
+          stillExpected(expected.expense) ??
+          `${totals.count} transaction${totals.count === 1 ? "" : "s"}`
+        }
       />
       <Tile
         dark
@@ -58,7 +69,7 @@ export function Tile({
 }: {
   label: string
   value: string
-  caption?: string
+  caption?: React.ReactNode
   icon?: React.ReactNode
   dark?: boolean
   /** Wise green on ink, kept for good news only. */

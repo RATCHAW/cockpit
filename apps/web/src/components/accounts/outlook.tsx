@@ -77,6 +77,21 @@ const Amount = ({ value, currency }: { value: number; currency: string }) => (
 function FreeToSpend({ data }: { data: NetWorth }) {
   const { outlook, totals, currency } = data
   const short = outlook.freeToSpend < 0
+  const incoming = outlook.income + outlook.planned.income
+  const bills =
+    outlook.bills > 0 ? (
+      <>
+        <Amount value={outlook.bills} currency={currency} /> in bills over the next {outlook.days}{" "}
+        days
+      </>
+    ) : null
+  const planned =
+    outlook.planned.expense > 0 ? (
+      <>
+        <Amount value={outlook.planned.expense} currency={currency} /> held back for planned
+        expenses
+      </>
+    ) : null
 
   return (
     <Block
@@ -86,10 +101,11 @@ function FreeToSpend({ data }: { data: NetWorth }) {
     >
       <p>
         <Amount value={totals.spendable} currency={currency} /> ready to spend
-        {outlook.bills > 0 ? (
+        {bills || planned ? (
           <>
-            , less <Amount value={outlook.bills} currency={currency} /> in bills over the next{" "}
-            {outlook.days} days.
+            , less {bills}
+            {bills && planned ? " and " : null}
+            {planned}.
           </>
         ) : (
           <>, with no bills scheduled in the next {outlook.days} days.</>
@@ -98,9 +114,9 @@ function FreeToSpend({ data }: { data: NetWorth }) {
           ? " Move some over from what you've set aside, or hold off until income lands."
           : null}
       </p>
-      {outlook.income > 0 ? (
+      {incoming > 0 ? (
         <p className="mt-1 text-mute">
-          {formatMoney(outlook.income, currency)} more is scheduled to come in.
+          {formatMoney(incoming, currency)} more is expected to come in.
         </p>
       ) : null}
     </Block>

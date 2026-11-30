@@ -10,6 +10,7 @@ import { CategoryBreakdown } from "~/components/finance/category-breakdown"
 import { CategoryManager } from "~/components/finance/category-manager"
 import { CurrencySelect } from "~/components/finance/currency-select"
 import { PeriodPicker } from "~/components/finance/period-picker"
+import { PlannedList } from "~/components/finance/planned-list"
 import { ScheduleList } from "~/components/finance/schedule-list"
 import { SummaryTiles } from "~/components/finance/summary-tiles"
 import {
@@ -27,6 +28,7 @@ import {
   formatPeriod,
   PERIODS,
   periodRange,
+  plannedQueryOptions,
   recurringQueryOptions,
   settingsQueryOptions,
   summaryQueryOptions,
@@ -78,9 +80,15 @@ function FinancesPage() {
   const detail = useQuery({ ...summaryQueryOptions(detailRange), enabled: !!currency })
   const transactions = useQuery({ ...transactionsQueryOptions(detailRange), enabled: !!currency })
   const recurring = useQuery({ ...recurringQueryOptions(currency), enabled: !!currency })
+  const planned = useQuery({ ...plannedQueryOptions(currency), enabled: !!currency })
   const accounts = useQuery({ ...accountsQueryOptions(currency), enabled: !!currency })
 
-  const failed = summary.isError || detail.isError || transactions.isError || recurring.isError
+  const failed =
+    summary.isError ||
+    detail.isError ||
+    transactions.isError ||
+    recurring.isError ||
+    planned.isError
   const showing = summary.data?.currency ?? currency
   const focusLabel =
     focused && search.focus
@@ -175,6 +183,7 @@ function FinancesPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <TransactionList
           items={transactions.data?.items}
+          expected={detail.data?.expected}
           accounts={accounts.data?.items}
           currency={transactions.data?.currency ?? showing ?? "USD"}
           focus={
@@ -188,9 +197,25 @@ function FinancesPage() {
           }
           stale={transactions.isPlaceholderData}
           onSelect={(transaction) => setDialog({ mode: "edit", transaction })}
+          onSelectExpected={(item) => {
+            if (item.source === "plan") {
+              const plan = planned.data?.items.find((p) => p.id === item.id)
+              if (plan) setDialog({ mode: "book", plan })
+            } else {
+              const schedule = recurring.data?.items.find((s) => s.id === item.id)
+              if (schedule) setDialog({ mode: "schedule", schedule })
+            }
+          }}
           onAdd={() => setDialog({ mode: "create" })}
         />
         <div className="grid gap-6">
+          <PlannedList
+            data={planned.data}
+            accounts={accounts.data?.items}
+            onAdd={() => setDialog({ mode: "plan" })}
+            onEdit={(plan) => setDialog({ mode: "edit-plan", plan })}
+            onBook={(plan) => setDialog({ mode: "book", plan })}
+          />
           <ScheduleList
             data={recurring.data}
             accounts={accounts.data?.items}
