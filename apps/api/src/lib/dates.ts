@@ -30,6 +30,8 @@ export function daysBetween(from: IsoDate, to: IsoDate) {
 
 export const monthOf = (date: IsoDate) => date.slice(0, 7)
 
+export const endOfMonth = (date: IsoDate) => addDays(addMonths(`${monthOf(date)}-01`, 1), -1)
+
 export type Schedule = {
   startDate: IsoDate
   endDate: IsoDate | null
@@ -62,6 +64,19 @@ export function occurrenceIndexFrom(schedule: Schedule, date: IsoDate) {
 export function nextOccurrence(schedule: Schedule, date: IsoDate): IsoDate | null {
   const next = occurrence(schedule, occurrenceIndexFrom(schedule, date))
   return schedule.endDate && next > schedule.endDate ? null : next
+}
+
+/** Occurrences from `from` through `until`, stopping at the schedule's end. */
+export function occurrencesBetween(schedule: Schedule, from: IsoDate, until: IsoDate) {
+  const dates: IsoDate[] = []
+  for (
+    let k = occurrenceIndexFrom(schedule, from), date = occurrence(schedule, k);
+    date <= until && (!schedule.endDate || date <= schedule.endDate);
+    date = occurrence(schedule, ++k)
+  ) {
+    dates.push(date)
+  }
+  return dates
 }
 
 /** Average occurrences per month, used to show what a schedule costs monthly. */

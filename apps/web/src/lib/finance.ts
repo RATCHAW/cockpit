@@ -16,11 +16,15 @@ export { ACCOUNT_TYPES, ASSETS, CURRENCIES, TRANSACTION_KINDS } from "@cockpit/a
 export type { AccountType, Asset, Currency, Frequency, TransactionKind }
 
 export type Summary = InferResponseType<typeof api.finance.summary.$get, 200>
+export type Expected = Summary["expected"]
+export type ExpectedItem = Expected["items"][number]
 export type Transaction = InferResponseType<
   typeof api.finance.transactions.$get,
   200
 >["items"][number]
 export type Schedule = InferResponseType<typeof api.finance.recurring.$get, 200>["items"][number]
+export type PlanList = InferResponseType<typeof api.finance.planned.$get, 200>
+export type Plan = PlanList["items"][number]
 export type Settings = InferResponseType<typeof api.settings.$get, 200>
 export type AccountList = InferResponseType<typeof api.finance.accounts.$get, 200>
 export type Account = AccountList["items"][number]
@@ -52,6 +56,13 @@ export const recurringQueryOptions = (currency?: Currency) =>
   queryOptions({
     queryKey: [...financeKey, "recurring", { currency }],
     queryFn: () => parseResponse(api.finance.recurring.$get({ query: { currency } })),
+    placeholderData: keepPreviousData,
+  })
+
+export const plannedQueryOptions = (currency?: Currency) =>
+  queryOptions({
+    queryKey: [...financeKey, "planned", { currency }],
+    queryFn: () => parseResponse(api.finance.planned.$get({ query: { currency } })),
     placeholderData: keepPreviousData,
   })
 
@@ -245,6 +256,10 @@ function addDays(date: Date, days: number) {
   d.setDate(d.getDate() + days)
   return d
 }
+
+/** The 1st of next month: where most plans ("next month's trip") land. */
+export const startOfNextMonth = (from = new Date()) =>
+  isoDate(new Date(from.getFullYear(), from.getMonth() + 1, 1))
 
 const firstOfMonth = (monthsBack: number, from = new Date()) =>
   isoDate(new Date(from.getFullYear(), from.getMonth() - monthsBack, 1))

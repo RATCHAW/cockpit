@@ -16,6 +16,7 @@ import { healthRoutes } from "./routes/health"
 import { ideaRoutes } from "./routes/ideas"
 import { meRoutes } from "./routes/me"
 import { projectRoutes } from "./routes/projects"
+import { plannedRoutes } from "./routes/planned"
 import { pomodoroRoutes } from "./routes/pomodoro"
 import { recurringRoutes } from "./routes/recurring"
 import { settingsRoutes } from "./routes/settings"
@@ -48,6 +49,7 @@ export const app = api
   .route("/", financeRoutes)
   .route("/", transactionRoutes)
   .route("/", recurringRoutes)
+  .route("/", plannedRoutes)
   .route("/", categoryRoutes)
   .route("/", accountRoutes)
   .route("/", transferRoutes)

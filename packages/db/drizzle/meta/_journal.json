@@ -85,6 +85,13 @@
       "when": 1795986857533,
       "tag": "0011_site_blocker",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796050176041,
+      "tag": "0012_planned_transactions",
+      "breakpoints": true
     }
   ]
 }

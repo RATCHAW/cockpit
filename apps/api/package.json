@@ -20,7 +20,8 @@
     "typecheck": "tsc",
     "test:pomodoro": "tsx --test src/lib/pomodoro-analytics.test.ts src/routes/pomodoro.test.ts",
     "test:ideas": "tsx --test src/routes/ideas.test.ts",
-    "test:blocker": "tsx --test src/routes/blocker.test.ts"
+    "test:blocker": "tsx --test src/routes/blocker.test.ts",
+    "test:planned": "tsx --test src/routes/planned.test.ts"
   },
   "dependencies": {
     "@cockpit/db": "workspace:*",
