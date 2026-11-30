@@ -1,0 +1,7 @@
+@import "@cockpit/ui/globals.css";
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="button"] {
+    scale: none;
+  }
+}

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppBlockerRouteImport } from './routes/_app/blocker'
 import { Route as AppBoardRouteImport } from './routes/_app/board'
 import { Route as AppFinancesRouteImport } from './routes/_app/finances'
 import { Route as AppIdeasRouteImport } from './routes/_app/ideas'
@@ -33,6 +34,11 @@ const AuthRoute = AuthRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBlockerRoute = AppBlockerRouteImport.update({
+  id: '/blocker',
+  path: '/blocker',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBoardRoute = AppBoardRouteImport.update({
@@ -83,6 +89,7 @@ const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/blocker': typeof AppBlockerRoute
   '/board': typeof AppBoardRoute
   '/finances': typeof AppFinancesRoute
   '/ideas': typeof AppIdeasRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/blocker': typeof AppBlockerRoute
   '/board': typeof AppBoardRoute
   '/finances': typeof AppFinancesRoute
   '/ideas': typeof AppIdeasRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_auth': typeof AuthRouteWithChildren
+  '/_app/blocker': typeof AppBlockerRoute
   '/_app/board': typeof AppBoardRoute
   '/_app/finances': typeof AppFinancesRoute
   '/_app/ideas': typeof AppIdeasRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/blocker'
     | '/board'
     | '/finances'
     | '/ideas'
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/blocker'
     | '/board'
     | '/finances'
     | '/ideas'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_auth'
+    | '/_app/blocker'
     | '/_app/board'
     | '/_app/finances'
     | '/_app/ideas'
@@ -187,6 +199,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/blocker': {
+      id: '/_app/blocker'
+      path: '/blocker'
+      fullPath: '/blocker'
+      preLoaderRoute: typeof AppBlockerRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/board': {
@@ -256,6 +275,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppBlockerRoute: typeof AppBlockerRoute
   AppBoardRoute: typeof AppBoardRoute
   AppFinancesRoute: typeof AppFinancesRoute
   AppIdeasRoute: typeof AppIdeasRoute
@@ -268,6 +288,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppBlockerRoute: AppBlockerRoute,
   AppBoardRoute: AppBoardRoute,
   AppFinancesRoute: AppFinancesRoute,
   AppIdeasRoute: AppIdeasRoute,

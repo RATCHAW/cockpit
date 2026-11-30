@@ -8,6 +8,7 @@ import { config } from "./lib/config"
 import { createRouter } from "./lib/hono"
 import { sessionMiddleware } from "./lib/middleware"
 import { accountRoutes } from "./routes/accounts"
+import { blockerRoutes } from "./routes/blocker"
 import { categoryRoutes } from "./routes/categories"
 import { financeRoutes } from "./routes/finance"
 import { habitRoutes } from "./routes/habits"
@@ -55,6 +56,7 @@ export const app = api
   .route("/", taskRoutes)
   .route("/", pomodoroRoutes)
   .route("/", ideaRoutes)
+  .route("/", blockerRoutes)
 
 app.doc31("/openapi.json", {
   openapi: "3.1.0",

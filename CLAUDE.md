@@ -10,6 +10,7 @@ feedback.
   shadcn/ui and Tailwind v4.
 - `apps/api`: Hono on Node with `@hono/zod-openapi`. Better Auth is mounted at `/api/auth/*`.
   Effect handles config, services and typed errors.
+- `apps/extension`: Chrome Manifest V3 site blocker with Vite, React, and Tailwind v4.
 - `packages/db`: Drizzle with node-postgres. Schema is in `src/schema`; migrations are in `drizzle/`.
 - `packages/email`: Resend and react-email templates. The API doesn't send any emails yet.
 - `packages/ui`: shadcn components and the design tokens (`src/styles/globals.css`).
