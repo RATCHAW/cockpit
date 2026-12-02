@@ -107,11 +107,6 @@ export function formatMinutes(minutes: number) {
   return m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
-export function describeHabit({ cadence, target }: Pick<Habit, "cadence" | "target">) {
-  if (cadence === "daily") return "Every day"
-  return target === 1 ? "Once a week" : `${target}× a week`
-}
-
 export function describeStreak({ cadence, streak }: Pick<Habit, "cadence" | "streak">) {
   const unit = cadence === "daily" ? "day" : "week"
   return `${streak} ${unit}${streak === 1 ? "" : "s"}`

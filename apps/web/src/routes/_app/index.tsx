@@ -17,6 +17,7 @@ import {
 } from "~/lib/finance"
 import {
   habitProgress,
+  isScheduledOn,
   localToday,
   projectsQueryOptions,
   tasksQueryOptions,
@@ -51,7 +52,7 @@ function todayLine(projects: ProjectList, tasks: Task[], today: string) {
   const habitsLeft = projects.items
     .filter((p) => p.status === "active")
     .flatMap((p) => p.habits)
-    .filter((h) => !habitProgress(h, today).met).length
+    .filter((h) => isScheduledOn(h, today) && !habitProgress(h, today).met).length
   const open = tasks.filter((t) => t.status !== "done" && t.dueDate !== null)
   const overdue = open.filter((t) => t.dueDate! < today).length
   const dueToday = open.filter((t) => t.dueDate === today).length
