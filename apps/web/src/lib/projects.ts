@@ -1,4 +1,10 @@
-import type { HabitCadence, ProjectStatus, TaskStatus } from "@cockpit/api/projects"
+import {
+  ON_TIME_WINDOW_MINUTES,
+  type HabitCadence,
+  type ProjectStatus,
+  type TaskStatus,
+  type Weekday,
+} from "@cockpit/api/projects"
 import { queryOptions, type QueryClient } from "@tanstack/react-query"
 import { parseResponse, type InferResponseType } from "hono/client"
 
@@ -7,12 +13,14 @@ import { formatDate, isoDate } from "./finance"
 
 export {
   HABIT_CADENCES,
+  HABIT_DURATIONS,
   HABIT_HISTORY_WEEKS,
   PROJECT_EMOJIS,
   PROJECT_STATUSES,
   TASK_STATUSES,
+  WEEKDAYS,
 } from "@cockpit/api/projects"
-export type { HabitCadence, ProjectStatus, TaskStatus }
+export type { HabitCadence, ProjectStatus, TaskStatus, Weekday }
 
 export type ProjectList = InferResponseType<typeof api.projects.$get, 200>
 export type Project = ProjectList["items"][number]
@@ -58,6 +66,46 @@ export const TASK_STATUS_LABELS = {
   doing: "Doing",
   done: "Done",
 } satisfies Record<TaskStatus, string>
+
+export const WEEKDAY_NAMES = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday",
+} satisfies Record<Weekday, string>
+
+type Schedule = Pick<Habit, "cadence" | "target" | "days" | "time" | "durationMinutes">
+
+function describeDays(days: readonly Weekday[]) {
+  const key = days.join()
+  if (key === "1,2,3,4,5,6,7") return "Every day"
+  if (key === "1,2,3,4,5") return "Weekdays"
+  if (key === "6,7") return "Weekends"
+  return days.map((d) => WEEKDAY_NAMES[d].slice(0, 3)).join(", ")
+}
+
+/** "Mon, Wed, Fri · 07:00 · 30 min", "Every day · 21:30", "Weekdays", "3× a week". */
+export function describeSchedule({ cadence, target, days, time, durationMinutes }: Schedule) {
+  const rule =
+    cadence === "daily" ? describeDays(days) : target === 1 ? "Once a week" : `${target}× a week`
+  const parts = [
+    rule,
+    time,
+    time !== null && durationMinutes !== null && formatMinutes(durationMinutes),
+  ]
+  return parts.filter(Boolean).join(" · ")
+}
+
+/** "45 min", "2 h", "1 h 30 min". */
+export function formatMinutes(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
 
 export function describeHabit({ cadence, target }: Pick<Habit, "cadence" | "target">) {
   if (cadence === "daily") return "Every day"
@@ -107,7 +155,73 @@ export function relativeDays(date: string, today = localToday()) {
   return days > 0 ? `in ${months} months` : `${months} months ago`
 }
 
+// ── Times of day ──────────────────────────────────────────────────────────────
+
+export const minutesOfDay = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+/** Minutes since midnight as "HH:MM", wrapping past midnight. */
+export function formatTimeOfDay(minutes: number) {
+  const m = ((minutes % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
+
+export const currentMinutes = (date = new Date()) => date.getHours() * 60 + date.getMinutes()
+
+/** "07:00–07:30", or "07:00" without a duration. */
+export function describeTimeRange({
+  time,
+  durationMinutes,
+}: Pick<Habit, "time" | "durationMinutes">) {
+  if (time === null) return null
+  if (durationMinutes === null) return time
+  return `${time}–${formatTimeOfDay(minutesOfDay(time) + durationMinutes)}`
+}
+
+/** Timed habits first, earliest first; anytime habits after, in their original order. */
+export function byTimeOfDay(a: Pick<Habit, "time">, b: Pick<Habit, "time">) {
+  if (a.time === b.time) return 0
+  if (a.time === null) return 1
+  if (b.time === null) return -1
+  return a.time < b.time ? -1 : 1
+}
+
 // ── Habit progress ────────────────────────────────────────────────────────────
+
+/** ISO weekday of a date: 1 = Monday … 7 = Sunday. */
+export const isoWeekday = (date: string) => (((parse(date).getDay() + 6) % 7) + 1) as Weekday
+
+/** Weekly habits can be done on any day; daily habits only on their set weekdays. */
+export function isScheduledOn(habit: Pick<Habit, "cadence" | "days">, date: string) {
+  return habit.cadence === "weekly" || habit.days.includes(isoWeekday(date))
+}
+
+export type HabitStatus =
+  | { kind: "done" }
+  | { kind: "rest" }
+  | { kind: "anytime" }
+  | { kind: "upcoming"; inMinutes: number }
+  | { kind: "now" }
+  | { kind: "late"; byMinutes: number }
+
+/**
+ * Where a habit stands at `nowMinutes` on `today`. A block is "now" while it runs; a point time
+ * is "now" within the on-time window either side of it.
+ */
+export function habitStatus(habit: Habit, today: string, nowMinutes: number): HabitStatus {
+  if (!isScheduledOn(habit, today)) return { kind: "rest" }
+  if (habitProgress(habit, today).met) return { kind: "done" }
+  if (habit.time === null) return { kind: "anytime" }
+
+  const start = minutesOfDay(habit.time)
+  const [opens, closes] =
+    habit.durationMinutes === null
+      ? [start - ON_TIME_WINDOW_MINUTES, start + ON_TIME_WINDOW_MINUTES]
+      : [start, start + habit.durationMinutes]
+  if (nowMinutes < opens) return { kind: "upcoming", inMinutes: start - nowMinutes }
+  if (nowMinutes <= closes) return { kind: "now" }
+  return { kind: "late", byMinutes: nowMinutes - start }
+}
 
 export function habitProgress(habit: Habit, today: string) {
   const doneToday = habit.checkins.includes(today)
