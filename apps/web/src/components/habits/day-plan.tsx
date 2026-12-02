@@ -66,13 +66,15 @@ export function DayPlan({
 
       {timed.length > 0 ? (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          {timed.slice(0, started).map((row) => (
-            <PlanRow key={row.habit.id} {...row} today={today} />
-          ))}
-          <NowMarker minutes={nowMinutes} />
-          {timed.slice(started).map((row) => (
-            <PlanRow key={row.habit.id} {...row} today={today} />
-          ))}
+          {[
+            ...timed
+              .slice(0, started)
+              .map((row) => <PlanRow key={row.habit.id} {...row} today={today} />),
+            <NowMarker key="now" minutes={nowMinutes} />,
+            ...timed
+              .slice(started)
+              .map((row) => <PlanRow key={row.habit.id} {...row} today={today} />),
+          ]}
         </ul>
       ) : null}
 

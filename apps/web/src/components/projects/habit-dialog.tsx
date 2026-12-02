@@ -11,7 +11,7 @@ import { cn } from "@cockpit/ui/lib/utils"
 import { revalidateLogic } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { parseResponse } from "hono/client"
-import { useId } from "react"
+import { useId, useRef } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -67,9 +67,21 @@ export function HabitDialog({
   state: HabitDialogState | null
   onClose: () => void
 }) {
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        onOpenAutoFocus={() => {
+          opener.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!opener.current?.isConnected) return
+          e.preventDefault()
+          opener.current.focus()
+        }}
+      >
         {state ? (
           <>
             <DialogHeader>
@@ -312,7 +324,7 @@ function DayPicker({
       <span id={`${id}-label`} className="text-sm leading-none font-semibold">
         Days
       </span>
-      <div className="flex gap-1.5">
+      <div className="grid max-w-[18.5rem] grid-cols-7 gap-1.5">
         {WEEKDAYS.map((day) => {
           const on = selected.has(day)
           return (
@@ -323,7 +335,7 @@ function DayPicker({
               aria-label={WEEKDAY_NAMES[day]}
               onClick={() => onChange(on ? value.filter((d) => d !== day) : [...value, day])}
               className={cn(
-                "grid size-10 place-items-center rounded-full border-[1.5px] text-body-sm font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.97]",
+                "grid aspect-square w-full max-w-10 place-items-center rounded-full border-[1.5px] text-body-sm font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.97]",
                 "focus-visible:ring-[3px] focus-visible:ring-ink/20 focus-visible:outline-none",
                 on
                   ? "border-ink bg-ink text-canvas"
