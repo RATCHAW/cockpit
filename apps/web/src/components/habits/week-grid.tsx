@@ -28,7 +28,15 @@ const rowLayout =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_18rem_3rem]"
 const cellsLayout = "col-span-2 grid grid-cols-7 sm:col-span-1 sm:col-start-2 sm:row-start-1"
 
-export function WeekGrid({ entries, today }: { entries: HabitEntry[]; today: string }) {
+export function WeekGrid({
+  entries,
+  today,
+  onEdit,
+}: {
+  entries: HabitEntry[]
+  today: string
+  onEdit: (habit: Habit) => void
+}) {
   const monday = weekStart(today)
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const rows = entries.toSorted((a, b) => byTimeOfDay(a.habit, b.habit))
@@ -68,14 +76,24 @@ export function WeekGrid({ entries, today }: { entries: HabitEntry[]; today: str
 
       <ul className="grid gap-2">
         {rows.map(({ habit }) => (
-          <WeekRow key={habit.id} habit={habit} days={days} today={today} />
+          <WeekRow key={habit.id} habit={habit} days={days} today={today} onEdit={onEdit} />
         ))}
       </ul>
     </section>
   )
 }
 
-function WeekRow({ habit, days, today }: { habit: Habit; days: string[]; today: string }) {
+function WeekRow({
+  habit,
+  days,
+  today,
+  onEdit,
+}: {
+  habit: Habit
+  days: string[]
+  today: string
+  onEdit: (habit: Habit) => void
+}) {
   const checkin = useHabitCheckin()
   const { thisWeek, met } = habitProgress(habit, today)
   const meta = [
@@ -86,7 +104,14 @@ function WeekRow({ habit, days, today }: { habit: Habit; days: string[]; today: 
   return (
     <li className={cn(rowLayout, "rounded-lg bg-canvas px-3 py-3")}>
       <div className="grid min-w-0">
-        <span className="truncate text-body-md font-semibold">{habit.name}</span>
+        <button
+          type="button"
+          onClick={() => onEdit(habit)}
+          className="truncate text-left text-body-md font-semibold underline-offset-2 hover:underline"
+          aria-label={`Edit ${habit.name}`}
+        >
+          {habit.name}
+        </button>
         <span className="truncate text-body-sm text-body tabular-nums">{meta.join(" · ")}</span>
       </div>
       <span

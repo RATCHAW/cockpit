@@ -85,7 +85,11 @@ function HabitsPage() {
       ) : (
         <>
           <DayPlan entries={entries} today={today} nowMinutes={currentMinutes(now)} />
-          <WeekGrid entries={entries} today={today} />
+          <WeekGrid
+            entries={entries}
+            today={today}
+            onEdit={(habit) => setDialog({ mode: "edit", habit })}
+          />
         </>
       )}
 
