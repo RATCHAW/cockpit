@@ -19,7 +19,7 @@ export function useHabitCheckin() {
       const req = { param: { id: habitId, date } }
       return parseResponse(
         done
-          ? api.habits[":id"].checkins[":date"].$put(req)
+          ? api.habits[":id"].checkins[":date"].$put({ ...req, query: {} })
           : api.habits[":id"].checkins[":date"].$delete(req),
       )
     },

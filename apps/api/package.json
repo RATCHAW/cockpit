@@ -21,7 +21,8 @@
     "test:pomodoro": "tsx --test src/lib/pomodoro-analytics.test.ts src/routes/pomodoro.test.ts",
     "test:ideas": "tsx --test src/routes/ideas.test.ts",
     "test:blocker": "tsx --test src/routes/blocker.test.ts",
-    "test:planned": "tsx --test src/routes/planned.test.ts"
+    "test:planned": "tsx --test src/routes/planned.test.ts",
+    "test:habits": "tsx --test src/lib/projects.test.ts src/routes/habits.test.ts"
   },
   "dependencies": {
     "@cockpit/db": "workspace:*",

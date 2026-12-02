@@ -14,7 +14,8 @@ import {
   NotFoundError,
 } from "../lib/openapi"
 import {
-  HabitCadenceSchema,
+  HabitRecordSchema,
+  onTimeStat,
   ProjectStatusSchema,
   streak,
   TaskStatusSchema,
@@ -45,20 +46,13 @@ const ProjectUpdateSchema = z
   .partial()
   .openapi("ProjectUpdate")
 
-const HabitSchema = z
-  .object({
-    id: z.uuid(),
-    projectId: z.uuid(),
-    name: z.string(),
-    cadence: HabitCadenceSchema,
-    /** Days per week for weekly habits; 1 for daily ones. */
-    target: z.number().int(),
-    /** Days or weeks in a row the habit was kept. */
-    streak: z.number().int(),
-    /** Days it was done, oldest first, going back `HABIT_HISTORY_DAYS`. */
-    checkins: z.array(IsoDateSchema),
-  })
-  .openapi("Habit")
+const HabitSchema = HabitRecordSchema.extend({
+  /** Days or weeks in a row the habit was kept. */
+  streak: z.number().int(),
+  /** Days it was done, oldest first, going back `HABIT_HISTORY_DAYS`. */
+  checkins: z.array(IsoDateSchema),
+  onTime: z.object({ hits: z.number().int(), of: z.number().int() }).nullable(),
+}).openapi("Habit")
 
 const ProjectSchema = z
   .object({
@@ -102,7 +96,7 @@ const listRoute = createRoute({
   tags: ["Projects"],
   summary: "List projects",
   description:
-    "Every project with its habits (streaks and recent check-ins) and task counts. Active " +
+    "Every project with its habits (schedules, streaks, on-time rates and recent check-ins) and task counts. Active " +
     "projects come first, then paused, then done; each group by target date.",
   middleware: [requireAuth] as const,
   request: { query: TodayQuery },
@@ -212,7 +206,11 @@ export const projectRoutes = createRouter()
           ? []
           : yield* db.query((db) =>
               db
-                .select({ habitId: schema.habitCheckin.habitId, date: schema.habitCheckin.date })
+                .select({
+                  habitId: schema.habitCheckin.habitId,
+                  date: schema.habitCheckin.date,
+                  time: schema.habitCheckin.time,
+                })
                 .from(schema.habitCheckin)
                 .where(
                   inArray(
@@ -223,26 +221,25 @@ export const projectRoutes = createRouter()
                 .orderBy(asc(schema.habitCheckin.date)),
             )
 
-      const datesByHabit = new Map<string, string[]>()
-      for (const { habitId, date } of checkins) {
-        const dates = datesByHabit.get(habitId) ?? []
-        dates.push(date)
-        datesByHabit.set(habitId, dates)
+      const checkinsByHabit = new Map<string, typeof checkins>()
+      for (const checkin of checkins) {
+        const list = checkinsByHabit.get(checkin.habitId) ?? []
+        list.push(checkin)
+        checkinsByHabit.set(checkin.habitId, list)
       }
 
       const historyFrom = addDays(now, -(HABIT_HISTORY_DAYS - 1))
       const habitsByProject = new Map<string, z.infer<typeof HabitSchema>[]>()
       for (const h of habits) {
-        const dates = datesByHabit.get(h.id) ?? []
+        const habit = toHabitRecord(h)
+        const checkins = checkinsByHabit.get(h.id) ?? []
+        const dates = checkins.map(({ date }) => date)
         const list = habitsByProject.get(h.projectId) ?? []
         list.push({
-          id: h.id,
-          projectId: h.projectId,
-          name: h.name,
-          cadence: h.cadence,
-          target: h.target,
-          streak: streak(toHabitRecord(h), new Set(dates), now),
+          ...habit,
+          streak: streak(habit, new Set(dates), now),
           checkins: dates.filter((d) => d >= historyFrom && d <= now),
+          onTime: onTimeStat(habit.time, checkins, now),
         })
         habitsByProject.set(h.projectId, list)
       }
