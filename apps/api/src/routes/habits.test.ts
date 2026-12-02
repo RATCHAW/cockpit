@@ -72,7 +72,7 @@ test("Habit schedules and timed check-ins", { skip: !testUrl }, async (t) => {
         ]
         for (const invalid of invalidSchedules) {
           const response = await client.habits.$post({ json: { ...base, ...invalid } })
-          assert.equal(response.status, 400)
+          assert.equal(response.status, 422)
         }
       },
     )
@@ -114,7 +114,7 @@ test("Habit schedules and timed check-ins", { skip: !testUrl }, async (t) => {
       "keeps the first live check-in time and leaves backfilled check-ins untimed",
       async () => {
         const param = { id: habit.id, date: now }
-        assert.equal((await checkin.$put({ param, query: { at: "06:50:00" } })).status, 400)
+        assert.equal((await checkin.$put({ param, query: { at: "06:50:00" } })).status, 422)
         assert.equal((await checkin.$put({ param, query: { at: "06:50" } })).status, 204)
         assert.equal((await checkin.$put({ param, query: { at: "10:00" } })).status, 204)
         assert.equal(
