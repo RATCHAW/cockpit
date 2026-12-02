@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBlockerRouteImport } from './routes/_app/blocker'
 import { Route as AppBoardRouteImport } from './routes/_app/board'
 import { Route as AppFinancesRouteImport } from './routes/_app/finances'
+import { Route as AppHabitsRouteImport } from './routes/_app/habits'
 import { Route as AppIdeasRouteImport } from './routes/_app/ideas'
 import { Route as AppNetWorthRouteImport } from './routes/_app/net-worth'
 import { Route as AppPomodoroRouteImport } from './routes/_app/pomodoro'
@@ -49,6 +50,11 @@ const AppBoardRoute = AppBoardRouteImport.update({
 const AppFinancesRoute = AppFinancesRouteImport.update({
   id: '/finances',
   path: '/finances',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHabitsRoute = AppHabitsRouteImport.update({
+  id: '/habits',
+  path: '/habits',
   getParentRoute: () => AppRoute,
 } as any)
 const AppIdeasRoute = AppIdeasRouteImport.update({
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/blocker': typeof AppBlockerRoute
   '/board': typeof AppBoardRoute
   '/finances': typeof AppFinancesRoute
+  '/habits': typeof AppHabitsRoute
   '/ideas': typeof AppIdeasRoute
   '/net-worth': typeof AppNetWorthRoute
   '/pomodoro': typeof AppPomodoroRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/blocker': typeof AppBlockerRoute
   '/board': typeof AppBoardRoute
   '/finances': typeof AppFinancesRoute
+  '/habits': typeof AppHabitsRoute
   '/ideas': typeof AppIdeasRoute
   '/net-worth': typeof AppNetWorthRoute
   '/pomodoro': typeof AppPomodoroRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/_app/blocker': typeof AppBlockerRoute
   '/_app/board': typeof AppBoardRoute
   '/_app/finances': typeof AppFinancesRoute
+  '/_app/habits': typeof AppHabitsRoute
   '/_app/ideas': typeof AppIdeasRoute
   '/_app/net-worth': typeof AppNetWorthRoute
   '/_app/pomodoro': typeof AppPomodoroRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/blocker'
     | '/board'
     | '/finances'
+    | '/habits'
     | '/ideas'
     | '/net-worth'
     | '/pomodoro'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/blocker'
     | '/board'
     | '/finances'
+    | '/habits'
     | '/ideas'
     | '/net-worth'
     | '/pomodoro'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/_app/blocker'
     | '/_app/board'
     | '/_app/finances'
+    | '/_app/habits'
     | '/_app/ideas'
     | '/_app/net-worth'
     | '/_app/pomodoro'
@@ -222,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFinancesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/habits': {
+      id: '/_app/habits'
+      path: '/habits'
+      fullPath: '/habits'
+      preLoaderRoute: typeof AppHabitsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/ideas': {
       id: '/_app/ideas'
       path: '/ideas'
@@ -278,6 +297,7 @@ interface AppRouteChildren {
   AppBlockerRoute: typeof AppBlockerRoute
   AppBoardRoute: typeof AppBoardRoute
   AppFinancesRoute: typeof AppFinancesRoute
+  AppHabitsRoute: typeof AppHabitsRoute
   AppIdeasRoute: typeof AppIdeasRoute
   AppNetWorthRoute: typeof AppNetWorthRoute
   AppPomodoroRoute: typeof AppPomodoroRoute
@@ -291,6 +311,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBlockerRoute: AppBlockerRoute,
   AppBoardRoute: AppBoardRoute,
   AppFinancesRoute: AppFinancesRoute,
+  AppHabitsRoute: AppHabitsRoute,
   AppIdeasRoute: AppIdeasRoute,
   AppNetWorthRoute: AppNetWorthRoute,
   AppPomodoroRoute: AppPomodoroRoute,

@@ -3,6 +3,7 @@ import { createRoute, z } from "@hono/zod-openapi"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 
+import { daysBetween, today } from "../lib/dates"
 import { createRouter } from "../lib/hono"
 import { requireAuth } from "../lib/middleware"
 import {
@@ -12,15 +13,25 @@ import {
   jsonContent,
   NotFoundError,
 } from "../lib/openapi"
-import { assertOwnedProject, HabitCadenceSchema, isPlausibleDay } from "../lib/projects"
+import { assertOwnedProject } from "../lib/project-ownership"
+import {
+  HabitCadenceSchema,
+  HabitRecordSchema,
+  HabitScheduleSchema,
+  isPlausibleDay,
+  normalizeHabitSchedule,
+  TimeOfDaySchema,
+  toHabitRecord,
+} from "../lib/projects"
 import { Db, runtime } from "../lib/services"
+import { WEEKDAYS } from "../shared/projects"
 
 const NameSchema = z.string().trim().min(1).max(80).openapi({ example: "Send one proposal" })
 /** Days per week. Ignored (stored as 1) for daily habits. */
 const TargetSchema = z.number().int().min(1).max(7)
 
-const HabitInputSchema = z
-  .object({
+const HabitInputSchema = HabitScheduleSchema.partial()
+  .extend({
     projectId: z.uuid(),
     name: NameSchema,
     cadence: HabitCadenceSchema,
@@ -28,31 +39,17 @@ const HabitInputSchema = z
   })
   .openapi("HabitInput")
 
-const HabitUpdateSchema = z
-  .object({ name: NameSchema, cadence: HabitCadenceSchema, target: TargetSchema })
+const HabitUpdateSchema = HabitScheduleSchema.extend({
+  name: NameSchema,
+  cadence: HabitCadenceSchema,
+  target: TargetSchema,
+})
   .partial()
   .openapi("HabitUpdate")
 
-const HabitRecordSchema = z
-  .object({
-    id: z.uuid(),
-    projectId: z.uuid(),
-    name: z.string(),
-    cadence: HabitCadenceSchema,
-    target: z.number().int(),
-  })
-  .openapi("HabitRecord")
-
 const CheckinParamSchema = IdParamSchema.extend({ date: IsoDateSchema })
-
-type Row = typeof schema.habit.$inferSelect
-
-const toDto = (row: Row) => ({
-  id: row.id,
-  projectId: row.projectId,
-  name: row.name,
-  cadence: row.cadence,
-  target: row.target,
+const CheckinQuerySchema = z.object({
+  at: TimeOfDaySchema.optional().openapi({ description: "Local time of a live check-in (HH:MM)" }),
 })
 
 const notFound = errorResponse("Habit not found")
@@ -62,7 +59,7 @@ const createHabitRoute = createRoute({
   path: "/habits",
   tags: ["Projects"],
   summary: "Add a habit to a project",
-  description: "Something to do every day, or a number of days each week.",
+  description: "Something to do on set weekdays, or a number of days each week.",
   middleware: [requireAuth] as const,
   request: {
     body: { content: { "application/json": { schema: HabitInputSchema } }, required: true },
@@ -111,9 +108,11 @@ const checkInRoute = createRoute({
   path: "/habits/{id}/checkins/{date}",
   tags: ["Projects"],
   summary: "Mark a habit done for a day",
-  description: "Idempotent. Past days can be filled in; days after tomorrow are rejected.",
+  description:
+    "Send at=HH:MM for a live check-in on your local date. Omit it when filling in past days. " +
+    "A repeated PUT for the same date keeps the first recorded time. Days after tomorrow are rejected.",
   middleware: [requireAuth] as const,
-  request: { params: CheckinParamSchema },
+  request: { params: CheckinParamSchema, query: CheckinQuerySchema },
   responses: {
     204: { description: "Checked in" },
     401: { description: "Not signed in" },
@@ -151,22 +150,27 @@ const assertOwnedHabit = (userId: string, id: string) =>
     ),
   )
 
-/** Daily habits are done once a day, so their weekly target is meaningless. */
-const normalizeTarget = <T extends { cadence?: "daily" | "weekly"; target?: number }>(v: T) =>
-  v.cadence === "daily" ? { ...v, target: 1 } : v
-
 export const habitRoutes = createRouter()
   .openapi(createHabitRoute, (c) => {
     const user = c.get("user")
-    const input = normalizeTarget(c.req.valid("json"))
+    const {
+      name,
+      projectId,
+      cadence,
+      target,
+      days = [...WEEKDAYS],
+      time = null,
+      durationMinutes = null,
+    } = c.req.valid("json")
+    const schedule = normalizeHabitSchedule({ cadence, target, days, time, durationMinutes })
 
-    const program = assertOwnedProject(user.id, input.projectId).pipe(
+    const program = assertOwnedProject(user.id, projectId).pipe(
       Effect.andThen(
         Db.use((db) =>
           db.query((db) =>
             db
               .insert(schema.habit)
-              .values({ ...input, userId: user.id })
+              .values({ ...schedule, name, projectId, userId: user.id })
               .returning(),
           ),
         ),
@@ -175,7 +179,7 @@ export const habitRoutes = createRouter()
 
     return runtime.runPromise(
       program.pipe(
-        Effect.map(([row]) => c.json(toDto(row!), 201)),
+        Effect.map(([row]) => c.json(toHabitRecord(row!), 201)),
         Effect.catchTag("NotFoundError", () =>
           Effect.succeed(c.json({ error: "Project not found" }, 404)),
         ),
@@ -185,10 +189,27 @@ export const habitRoutes = createRouter()
   .openapi(updateRoute, (c) => {
     const user = c.get("user")
     const { id } = c.req.valid("param")
-    const input = normalizeTarget(c.req.valid("json"))
+    const input = c.req.valid("json")
 
     const program = Db.use((db) =>
-      db.query((db) => db.update(schema.habit).set(input).where(owned(user.id, id)).returning()),
+      db.query((db) =>
+        db.transaction(async (tx) => {
+          // Normalize against the latest schedule, including concurrent partial updates.
+          const [current] = await tx
+            .select()
+            .from(schema.habit)
+            .where(owned(user.id, id))
+            .for("update")
+          if (!current) return []
+
+          const schedule = normalizeHabitSchedule({ ...toHabitRecord(current), ...input })
+          return tx
+            .update(schema.habit)
+            .set({ ...schedule, name: input.name })
+            .where(owned(user.id, id))
+            .returning()
+        }),
+      ),
     ).pipe(
       Effect.flatMap(([row]) =>
         row ? Effect.succeed(row) : Effect.fail(new NotFoundError({ entity: "habit" })),
@@ -197,7 +218,7 @@ export const habitRoutes = createRouter()
 
     return runtime.runPromise(
       program.pipe(
-        Effect.map((row) => c.json(toDto(row), 200)),
+        Effect.map((row) => c.json(toHabitRecord(row), 200)),
         Effect.catchTag("NotFoundError", () =>
           Effect.succeed(c.json({ error: "Habit not found" }, 404)),
         ),
@@ -219,15 +240,21 @@ export const habitRoutes = createRouter()
   .openapi(checkInRoute, (c) => {
     const user = c.get("user")
     const { id, date } = c.req.valid("param")
+    const { at } = c.req.valid("query")
     if (!isPlausibleDay(date)) {
       return c.json({ error: "You can't check in for a day that hasn't happened yet" }, 422)
     }
 
+    // The client signals a live check-in with `at`. Either adjacent UTC date can be local today.
+    const time = daysBetween(today(), date) >= -1 ? (at ?? null) : null
     const program = assertOwnedHabit(user.id, id).pipe(
       Effect.andThen(
         Db.use((db) =>
           db.query((db) =>
-            db.insert(schema.habitCheckin).values({ habitId: id, date }).onConflictDoNothing(),
+            db
+              .insert(schema.habitCheckin)
+              .values({ habitId: id, date, time })
+              .onConflictDoNothing(),
           ),
         ),
       ),

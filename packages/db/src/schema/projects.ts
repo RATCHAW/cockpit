@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 import {
   date,
   doublePrecision,
@@ -8,6 +8,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -48,7 +49,7 @@ export const project = pgTable(
 
 /**
  * A recurring commitment that moves a project forward ("send one proposal", "go for a run").
- * Daily habits are due every day; weekly ones `target` times a week (Monday to Sunday).
+ * Daily habits are due on set weekdays; weekly ones `target` times a week (Monday to Sunday).
  */
 export const habit = pgTable(
   "habit",
@@ -64,6 +65,12 @@ export const habit = pgTable(
     cadence: habitCadence().notNull(),
     /** Days per week for weekly habits. Always 1 for daily ones. */
     target: integer().notNull().default(1),
+    days: integer()
+      .array()
+      .notNull()
+      .default(sql`'{1,2,3,4,5,6,7}'::integer[]`),
+    time: time(),
+    durationMinutes: integer(),
     ...timestamps,
   },
   (t) => [index().on(t.userId)],
@@ -77,6 +84,7 @@ export const habitCheckin = pgTable(
       .notNull()
       .references(() => habit.id, { onDelete: "cascade" }),
     date: date({ mode: "string" }).notNull(),
+    time: time(),
     createdAt: timestamp().defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.habitId, t.date] })],

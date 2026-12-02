@@ -1,5 +1,5 @@
 import { cn } from "@cockpit/ui/lib/utils"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, XIcon } from "lucide-react"
 import type { ComponentProps } from "react"
 
 /**
@@ -8,10 +8,16 @@ import type { ComponentProps } from "react"
  */
 export function CheckButton({
   checked,
+  missed = false,
   size = "md",
   className,
   ...props
-}: Omit<ComponentProps<"button">, "type" | "role"> & { checked: boolean; size?: "sm" | "md" }) {
+}: Omit<ComponentProps<"button">, "type" | "role"> & {
+  checked: boolean
+  /** A past day that was due but not done: shows a muted cross until checked. */
+  missed?: boolean
+  size?: "sm" | "md"
+}) {
   return (
     <button
       type="button"
@@ -22,12 +28,18 @@ export function CheckButton({
         size === "md" ? "size-10 [&>svg]:size-5" : "size-8 [&>svg]:size-4",
         checked
           ? "border-ink bg-ink text-canvas"
-          : "border-mute/60 bg-canvas text-transparent hover:border-ink hover:text-mute",
+          : missed
+            ? "border-mute/30 bg-transparent text-mute hover:border-ink hover:text-ink"
+            : "border-mute/60 bg-canvas text-transparent hover:border-ink hover:text-mute",
         className,
       )}
       {...props}
     >
-      <CheckIcon strokeWidth={3} aria-hidden />
+      {missed && !checked ? (
+        <XIcon strokeWidth={2.5} aria-hidden />
+      ) : (
+        <CheckIcon strokeWidth={3} aria-hidden />
+      )}
     </button>
   )
 }

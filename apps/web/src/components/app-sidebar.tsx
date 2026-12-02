@@ -22,6 +22,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
+  CalendarClockIcon,
   ChevronsUpDownIcon,
   LandmarkIcon,
   LayoutGridIcon,
@@ -48,6 +49,7 @@ type NavItem = {
     | "/finances"
     | "/net-worth"
     | "/projects"
+    | "/habits"
     | "/board"
     | "/settings"
     | "/pomodoro"
@@ -61,6 +63,7 @@ const nav: NavItem[] = [
   { title: "Overview", to: "/", icon: LayoutGridIcon },
   { title: "Ideas", to: "/ideas", icon: LightbulbIcon },
   { title: "Projects", to: "/projects", icon: TargetIcon },
+  { title: "Habits", to: "/habits", icon: CalendarClockIcon },
   { title: "Board", to: "/board", icon: SquareKanbanIcon },
   { title: "Pomodoro", to: "/pomodoro", icon: TimerIcon },
   { title: "Site blocker", to: "/blocker", icon: ShieldBanIcon },

@@ -6,9 +6,16 @@ import { FlameIcon } from "lucide-react"
 import { CheckButton } from "~/components/projects/check-button"
 import { useHabitCheckin } from "~/hooks/use-habit-checkin"
 import { formatDate } from "~/lib/finance"
-import { describeHabit, describeStreak, habitProgress, type ProjectList } from "~/lib/projects"
+import {
+  byTimeOfDay,
+  describeStreak,
+  describeTimeRange,
+  habitProgress,
+  isScheduledOn,
+  type ProjectList,
+} from "~/lib/projects"
 
-/** Every habit from active projects, checkable in one place. */
+/** Habits from active projects that are due today, checkable in one place. */
 export function TodayHabits({ data }: { data: ProjectList | undefined }) {
   const checkin = useHabitCheckin()
 
@@ -27,8 +34,11 @@ export function TodayHabits({ data }: { data: ProjectList | undefined }) {
   const rows = data.items
     .filter((p) => p.status === "active")
     .flatMap((project) =>
-      project.habits.map((habit) => ({ project, habit, ...habitProgress(habit, today) })),
+      project.habits
+        .filter((habit) => isScheduledOn(habit, today))
+        .map((habit) => ({ project, habit, ...habitProgress(habit, today) })),
     )
+    .sort((a, b) => byTimeOfDay(a.habit, b.habit))
   if (rows.length === 0) return null
 
   const done = rows.filter((r) => r.met).length
@@ -44,14 +54,22 @@ export function TodayHabits({ data }: { data: ProjectList | undefined }) {
             {formatDate(today, { weekday: "long", month: "short", day: "numeric" })}
           </span>
         </div>
-        <p className="text-body-sm text-body tabular-nums">
-          {done === rows.length ? "All done. Nice." : `${done} of ${rows.length} on track`}
-        </p>
+        <div className="flex items-baseline gap-3">
+          <p className="text-body-sm text-body tabular-nums">
+            {done === rows.length ? "All done. Nice." : `${done} of ${rows.length} on track`}
+          </p>
+          <Link
+            to="/habits"
+            className="text-body-sm font-semibold text-ink underline underline-offset-2"
+          >
+            Plan
+          </Link>
+        </div>
       </header>
 
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
         {rows.map(({ project, habit, doneToday, thisWeek, met }) => {
-          const weekly = habit.cadence === "weekly"
+          const range = describeTimeRange(habit)
           return (
             <li
               key={habit.id}
@@ -72,6 +90,12 @@ export function TodayHabits({ data }: { data: ProjectList | undefined }) {
                   {habit.name}
                 </span>
                 <span className="truncate text-body-sm text-body">
+                  {range ? (
+                    <>
+                      <span className="font-semibold text-ink tabular-nums">{range}</span>
+                      {" · "}
+                    </>
+                  ) : null}
                   <Link
                     to="/projects/$projectId"
                     params={{ projectId: project.id }}
@@ -79,12 +103,11 @@ export function TodayHabits({ data }: { data: ProjectList | undefined }) {
                   >
                     {project.emoji} {project.name}
                   </Link>
-                  {" · "}
-                  {weekly
+                  {habit.cadence === "weekly"
                     ? met
-                      ? `Done for the week (${thisWeek}/${habit.target})`
-                      : `${thisWeek} of ${habit.target} this week`
-                    : describeHabit(habit)}
+                      ? ` · Done for the week (${thisWeek}/${habit.target})`
+                      : ` · ${thisWeek} of ${habit.target} this week`
+                    : null}
                 </span>
               </div>
               {habit.streak > 0 ? (

@@ -132,9 +132,7 @@ function ProjectPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() =>
-              setHabitDialog({ mode: "create", projectId: project.id, projectName: project.name })
-            }
+            onClick={() => setHabitDialog({ mode: "create", project })}
           >
             <PlusIcon />
             Add habit
@@ -149,13 +147,7 @@ function ProjectPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                setHabitDialog({
-                  mode: "create",
-                  projectId: project.id,
-                  projectName: project.name,
-                })
-              }
+              onClick={() => setHabitDialog({ mode: "create", project })}
             >
               Add the first habit
             </Button>

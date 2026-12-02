@@ -29,7 +29,7 @@ import { api } from "~/lib/api"
 import { formatDate } from "~/lib/finance"
 import {
   addDays,
-  describeHabit,
+  describeSchedule,
   describeStreak,
   habitProgress,
   HABIT_HISTORY_WEEKS,
@@ -127,7 +127,7 @@ function HabitCard({
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h3 className="truncate text-body-lg font-semibold">{habit.name}</h3>
           <p className="text-body-sm text-body">
-            {describeHabit(habit)}
+            {describeSchedule(habit)}
             {habit.cadence === "weekly" ? (
               <>
                 {" · "}

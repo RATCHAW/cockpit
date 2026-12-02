@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "tsx --test src/lib/projects.test.ts"
   },
   "dependencies": {
     "@cockpit/ui": "workspace:*",
@@ -41,6 +42,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "eslint": "catalog:",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "^8.3.2"
   }

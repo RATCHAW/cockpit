@@ -20,10 +20,10 @@ function random(seed: number) {
   }
 }
 
-type HabitSeed = {
-  name: string
-  cadence: "daily" | "weekly"
-  target?: number
+type HabitSeed = Pick<
+  typeof habit.$inferInsert,
+  "name" | "cadence" | "target" | "days" | "time" | "durationMinutes"
+> & {
   /** Chance of a check-in on any given day. */
   rate: number
   /** Recent days kept in a row, so there's a streak to show. */
@@ -56,8 +56,25 @@ const projects: ProjectSeed[] = [
     description: "Finish the Marrakech marathon under 4 hours. Build up slowly, don't get injured.",
     targetIn: 112,
     habits: [
-      { name: "Training run", cadence: "weekly", target: 4, rate: 0.6, since: 90 },
-      { name: "Stretch for 10 minutes", cadence: "daily", rate: 0.55, streak: 4, since: 60 },
+      {
+        name: "Training run",
+        cadence: "daily",
+        days: [1, 3, 5, 7],
+        time: "06:30",
+        durationMinutes: 45,
+        rate: 0.75,
+        streak: 7,
+        since: 90,
+      },
+      {
+        name: "Stretch for 10 minutes",
+        cadence: "daily",
+        time: "21:30",
+        durationMinutes: 10,
+        rate: 0.55,
+        streak: 4,
+        since: 60,
+      },
     ],
     tasks: [
       { title: "Buy new running shoes", status: "doing", dueIn: 5 },
@@ -70,9 +87,18 @@ const projects: ProjectSeed[] = [
   {
     name: "Land a first Upwork gig",
     emoji: "💼",
-    description: "One proposal a day until the first client says yes.",
+    description: "One proposal each weekday until the first client says yes.",
     targetIn: 45,
-    habits: [{ name: "Send one proposal", cadence: "daily", rate: 0.7, streak: 9, since: 40 }],
+    habits: [
+      {
+        name: "Send one proposal",
+        cadence: "daily",
+        days: [1, 2, 3, 4, 5],
+        rate: 0.7,
+        streak: 9,
+        since: 40,
+      },
+    ],
     tasks: [
       { title: "Rewrite profile headline and overview", status: "done" },
       {
@@ -125,6 +151,13 @@ const standalone: TaskSeed[] = [
   { title: "Pay the electricity bill", status: "done" },
 ]
 
+function recordedTime(scheduled: string, rand: () => number) {
+  const scheduledMinute = Number(scheduled.slice(0, 2)) * 60 + Number(scheduled.slice(3))
+  const offset = rand() < 0.2 ? 35 + Math.floor(rand() * 36) : Math.floor(rand() * 41) - 20
+  const minute = scheduledMinute + offset
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`
+}
+
 /** Five projects with habits and half a year of check-ins, plus a few standalone tasks. */
 export const projectsSeeder: Seeder = {
   name: "projects",
@@ -140,6 +173,7 @@ export const projectsSeeder: Seeder = {
     }
 
     const rand = random(42)
+    const timingRand = random(43)
     const positions = { todo: 0, doing: 0, done: 0 }
     const taskRow = (t: TaskSeed, projectId: string | null) => {
       const status = t.status ?? "todo"
@@ -179,21 +213,32 @@ export const projectsSeeder: Seeder = {
             name: h.name,
             cadence: h.cadence,
             target: h.target ?? 1,
+            days: h.days,
+            time: h.time,
+            durationMinutes: h.durationMinutes,
           })
           .returning({ id: habit.id })
 
         // Today is left open so there's something to check off.
-        const dates: string[] = []
+        const checkins: (typeof habitCheckin.$inferInsert)[] = []
         for (let ago = h.since; ago >= 1; ago--) {
+          const date = daysFromNow(-ago)
+          const weekday = new Date(`${date}T00:00:00Z`).getUTCDay() || 7
+          if (h.days && !h.days.includes(weekday)) continue
+
           const inStreak = h.streak !== undefined && ago <= h.streak
           const lapsed = p.status === "paused" && ago < 30
-          if (!lapsed && (inStreak || rand() < h.rate)) dates.push(daysFromNow(-ago))
+          if (!lapsed && (inStreak || rand() < h.rate)) {
+            checkins.push({
+              habitId: habitRow!.id,
+              date,
+              time: h.time && ago < 30 ? recordedTime(h.time, timingRand) : null,
+            })
+          }
         }
-        if (dates.length > 0) {
-          await db
-            .insert(habitCheckin)
-            .values(dates.map((date) => ({ habitId: habitRow!.id, date })))
-          checkinCount += dates.length
+        if (checkins.length > 0) {
+          await db.insert(habitCheckin).values(checkins)
+          checkinCount += checkins.length
         }
       }
 
