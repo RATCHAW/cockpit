@@ -211,10 +211,10 @@ export function habitStatus(habit: Habit, today: string, nowMinutes: number): Ha
   const start = minutesOfDay(habit.time)
   const [opens, closes] =
     habit.durationMinutes === null
-      ? [start - ON_TIME_WINDOW_MINUTES, start + ON_TIME_WINDOW_MINUTES]
+      ? [start - ON_TIME_WINDOW_MINUTES, start + ON_TIME_WINDOW_MINUTES + 1]
       : [start, start + habit.durationMinutes]
   if (nowMinutes < opens) return { kind: "upcoming", inMinutes: start - nowMinutes }
-  if (nowMinutes <= closes) return { kind: "now" }
+  if (nowMinutes < closes) return { kind: "now" }
   return { kind: "late", byMinutes: nowMinutes - start }
 }
 

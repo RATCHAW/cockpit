@@ -98,6 +98,7 @@ describe("habitStatus", () => {
   })
 
   it("is late once a block ends, counting from its start", () => {
+    assert.deepEqual(habitStatus(block, WEDNESDAY, at("07:30")), { kind: "late", byMinutes: 30 })
     assert.deepEqual(habitStatus(block, WEDNESDAY, at("07:45")), { kind: "late", byMinutes: 45 })
   })
 
