@@ -3,13 +3,21 @@ import { parseResponse } from "hono/client"
 import { toast } from "sonner"
 
 import { api } from "~/lib/api"
-import { projectsKey, toggleCheckin, type ProjectList } from "~/lib/projects"
+import {
+  currentMinutes,
+  formatTimeOfDay,
+  localToday,
+  projectsKey,
+  toggleCheckin,
+  type ProjectList,
+} from "~/lib/projects"
 
 type Vars = { habitId: string; date: string; done: boolean }
 
 /**
  * Marks a habit done (or not) for a day. Updates the UI immediately — it's the most frequent
- * action in the section — then refetches so streaks catch up.
+ * action in the section — then refetches so streaks catch up. Checking in today records the
+ * local time, which the on-time stat is measured from.
  */
 export function useHabitCheckin() {
   const queryClient = useQueryClient()
@@ -19,7 +27,10 @@ export function useHabitCheckin() {
       const req = { param: { id: habitId, date } }
       return parseResponse(
         done
-          ? api.habits[":id"].checkins[":date"].$put({ ...req, query: {} })
+          ? api.habits[":id"].checkins[":date"].$put({
+              ...req,
+              query: date === localToday() ? { at: formatTimeOfDay(currentMinutes()) } : {},
+            })
           : api.habits[":id"].checkins[":date"].$delete(req),
       )
     },
