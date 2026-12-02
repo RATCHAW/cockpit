@@ -12,7 +12,8 @@ import {
   jsonContent,
   NotFoundError,
 } from "../lib/openapi"
-import { assertOwnedProject, TaskStatusSchema } from "../lib/projects"
+import { assertOwnedProject } from "../lib/project-ownership"
+import { TaskStatusSchema } from "../lib/projects"
 import { Db, runtime } from "../lib/services"
 
 const TitleSchema = z.string().trim().min(1).max(200).openapi({ example: "Go shopping" })

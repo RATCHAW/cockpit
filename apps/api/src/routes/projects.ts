@@ -19,6 +19,7 @@ import {
   streak,
   TaskStatusSchema,
   TodayQuery,
+  toHabitRecord,
 } from "../lib/projects"
 import { Db, runtime } from "../lib/services"
 import { HABIT_HISTORY_DAYS, type TaskStatus } from "../shared/projects"
@@ -240,7 +241,7 @@ export const projectRoutes = createRouter()
           name: h.name,
           cadence: h.cadence,
           target: h.target,
-          streak: streak(h, new Set(dates), now),
+          streak: streak(toHabitRecord(h), new Set(dates), now),
           checkins: dates.filter((d) => d >= historyFrom && d <= now),
         })
         habitsByProject.set(h.projectId, list)

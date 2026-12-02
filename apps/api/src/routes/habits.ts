@@ -12,7 +12,8 @@ import {
   jsonContent,
   NotFoundError,
 } from "../lib/openapi"
-import { assertOwnedProject, HabitCadenceSchema, isPlausibleDay } from "../lib/projects"
+import { assertOwnedProject } from "../lib/project-ownership"
+import { HabitCadenceSchema, isPlausibleDay } from "../lib/projects"
 import { Db, runtime } from "../lib/services"
 
 const NameSchema = z.string().trim().min(1).max(80).openapi({ example: "Send one proposal" })
